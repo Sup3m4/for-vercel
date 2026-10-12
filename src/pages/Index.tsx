@@ -287,7 +287,7 @@ const Index = () => {
   </p>
 </div>
 <Button 
-  onClick={() => window.open("IDE_JÖN_A_CARVERTICAL_LINKOD", "_blank")} 
+  onClick={() => window.open("https://www.carvertical.com/")} 
   className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold py-6 px-8 rounded-full shadow-lg transition-all hover:scale-105 group text-lg mt-6"
 >
   <ShieldCheck className="w-5 h-5 mr-2" />

@@ -129,63 +129,71 @@ export function EngineCodeSelector({
         {engineCodes.length > 0 ? (
           <>
             <div className="flex flex-wrap justify-center gap-3 mb-6">
-            {engineCodes.map((item: any, index: number) => {
-                      const code = typeof item === "string" ? item : item.engineCode || item.code;
-                      const specificHp = typeof item === "string" ? undefined : item.hp;
-                      const specificTorque = typeof item === "string" ? undefined : item.torque; 
-                      const specificProfileId = typeof item === "string" ? undefined : item.profileId;
+            {
+              // ELŐZETES RENDEZÉS LÓERŐ SZERINT
+              [...engineCodes]
+                .sort((a: any, b: any) => {
+                  // Biztonságos kinyerés a "240 hp" formátumból
+                  const getHp = (item: any) => {
+                    if (typeof item === 'object' && item.hp) {
+                      const match = String(item.hp).match(/\d+/);
+                      return match ? parseInt(match[0], 10) : 0;
+                    }
+                    return 0; // Ha csak string (motorkód), akkor 0
+                  };
 
-                      const handleMouseEnter = () => {
-                        if (specificProfileId) {
-                          const profile = audiEngineProfiles.find(p => p.id === specificProfileId);
-                          if (profile?.model3DPath) useGLTF.preload(profile.model3DPath, '/draco/');
-                        }
-                      };
+                  return getHp(a) - getHp(b);
+                })
+                .map((item: any, originalIndex: number) => {
+                  const code = typeof item === "string" ? item : item.engineCode || item.code;
+                  const specificHp = typeof item === "string" ? undefined : item.hp;
+                  const specificTorque = typeof item === "string" ? undefined : item.torque; 
+                  const specificProfileId = typeof item === "string" ? undefined : item.profileId;
 
-                    return (
-                      <Button
-                      key={index}
-                      // JAVÍTÁS 1: Itt most már az INDEX alapján döntjük el a színt, nem a név alapján
-                      variant={selectedIndex === index ? "default" : "outline"}
-                      
-                      className={cn(
-                        "min-w-[160px] sm:min-w-[180px] h-auto py-4 px-6 justify-start text-left relative overflow-hidden group transition-all flex items-center", 
-                        // JAVÍTÁS 2: Itt is az indexet figyeljük a kerethez
-                        selectedIndex === index
-                          ? "ring-2 ring-primary ring-offset-2"
-                          : "hover:border-primary/50"
-                      )}
-                      
-                      onClick={() => {
-                        setSelectedCode(code);
-                        setSelectedHp(specificHp);
-                        setSelectedTorque(specificTorque);
-                        setSelectedProfileId(specificProfileId);
-                        // JAVÍTÁS 3: Elmentjük, hogy hanyadik gombra kattintottál
-                        setSelectedIndex(index);
-                      }}
-                    >
-                      <Cpu className={cn(
-                        "w-5 h-5 mr-3 transition-colors",
-                        // JAVÍTÁS 4: Az ikon színét is indexhez kötjük
-                        selectedIndex === index ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
-                      )} />
-                      
-                      <div className="flex flex-col items-start">
-                        <div className="font-bold text-lg leading-none mb-1">
-                          {code}
-                        </div>
-                        {specificHp && (
-                          <div className={cn(
-                            "text-xs font-medium",
-                            // JAVÍTÁS 5: A szöveg színét is indexhez kötjük
-                            selectedIndex === index ? "text-primary-foreground/80" : "text-muted-foreground"
-                          )}>
-                            {specificHp} {specificTorque && `• ${specificTorque}`}
-                          </div>
-                        )}
+                  // Egyedi azonosító használata index helyett a kiválasztáshoz
+                  const isSelected = selectedCode === code && selectedHp === specificHp;
+
+                  return (
+                    <Button
+                    // Fontos: a key-t a kód alapján érdemes adni, nem index alapján, mert a sorrend változik
+                    key={`${code}-${specificHp || originalIndex}`}
+                    
+                    variant={isSelected ? "default" : "outline"}
+                    
+                    className={cn(
+                      "min-w-[160px] sm:min-w-[180px] h-auto py-4 px-6 justify-start text-left relative overflow-hidden group transition-all flex items-center", 
+                      isSelected
+                        ? "ring-2 ring-primary ring-offset-2"
+                        : "hover:border-primary/50"
+                    )}
+                    
+                    onClick={() => {
+                      setSelectedCode(code);
+                      setSelectedHp(specificHp);
+                      setSelectedTorque(specificTorque);
+                      setSelectedProfileId(specificProfileId);
+                      // Nem kell a setSelectedIndex, mert most az isSelected alapján döntjük el
+                    }}
+                  >
+                    <Cpu className={cn(
+                      "w-5 h-5 mr-3 transition-colors",
+                      isSelected ? "text-primary-foreground" : "text-muted-foreground group-hover:text-primary"
+                    )} />
+                    
+                    <div className="flex flex-col items-start">
+                      <div className="font-bold text-lg leading-none mb-1">
+                        {code}
                       </div>
-                    </Button>
+                      {specificHp && (
+                        <div className={cn(
+                          "text-xs font-medium",
+                          isSelected ? "text-primary-foreground/80" : "text-muted-foreground"
+                        )}>
+                          {specificHp} {specificTorque && `• ${specificTorque}`}
+                        </div>
+                      )}
+                    </div>
+                  </Button>
                 );
               })}
             </div>

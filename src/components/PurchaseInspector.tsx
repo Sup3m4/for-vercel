@@ -35,7 +35,7 @@ const CarHistoryCard = ({ compact = false }: { compact?: boolean }) => {
       <div className={`relative z-10 ${compact ? 'shrink-0' : 'w-full'}`}>
         <Button 
           className="bg-yellow-400 hover:bg-yellow-300 text-blue-900 font-bold h-12 rounded-xl gap-2 transition-all shadow-lg shadow-yellow-900/20 px-8 w-full md:w-auto"
-          onClick={() => window.open("https://www.carvertical.com", "_blank")}
+          onClick={() => window.open("https://www.carvertical.com")}
         >
           Check History <ExternalLink className="w-4 h-4" />
         </Button>

@@ -74,12 +74,10 @@ export function CatalogSearcher({ onSearch }: CatalogSearcherProps) {
     return typeof option === "object" ? option.name : option;
   };
 
-  // Dízel detektálás (bővített listával a biztonság kedvéért)
   const isDiesel = (name: string) => {
-    if (name.includes("Hybrid") || name.includes("TFSI") || name.includes("Maybach")) return false
-    const dieselIndicators = ["TDI", "CDI", "d", "D-4D","sd", "de", "h", "i-CTDi", "i-DTEC", "BlueTEC", "Turbodiesel", "dCi", "HDi", "CDTI", "Diesel", "TD", "D", "MultiJet" , "JDTM", "JTD"];
+    if (name.includes("Hybrid") || name.includes("TFSI") || name.includes("Maybach")) return false;
+    const dieselIndicators = ["TDI", "CDI", "d", "D-4D", "sd", "de", "h", "i-CTDi", "i-DTEC", "BlueTEC", "Turbodiesel", "dCi", "HDi", "CDTI", "Diesel", "TD", "D", "MultiJet", "JDTM", "JTD"];
     return dieselIndicators.some(indicator => {
-      // Speciális ellenőrzés a sima "d" betűre (hogy csak szó végén vagy szám után számítson)
       if (indicator === "d") {
         return /\d\.?\d*d\b/.test(name) || /\s+d\b/.test(name); 
       }
@@ -87,9 +85,90 @@ export function CatalogSearcher({ onSearch }: CatalogSearcherProps) {
     });
   };
 
-  // Listák előre generálása a renderelés előtt
-  const petrolEngines = engineTypes.filter(option => !isDiesel(getEngineName(option)));
-  const dieselEngines = engineTypes.filter(option => isDiesel(getEngineName(option)));
+  const extractHp = (text: any): number => {
+    if (typeof text === 'number') {
+      return text > 20 ? text : 0;
+    }
+    if (!text) return 0;
+    const str = String(text);
+    
+    // 1. Keresés hp / PS / LE mintával
+    const hpMatch = str.match(/(\d+)\s*(?:hp|PS|LE)\b/i) || str.match(/\((\d+)\s*(?:hp\vert{}PS\vert{}LE)?\)/i) || str.match(/(\d+)\s*(?:hp|PS|LE)/i);
+    if (hpMatch) {
+      const val = parseInt(hpMatch[1], 10);
+      if (val > 20) return val;
+    }
+    
+    // 2. Ha sima szám vagy lóerő érték
+    const pureNum = parseInt(str.replace(/[^\d]/g, ''), 10);
+    if (!isNaN(pureNum) && pureNum >= 40 && pureNum <= 1500) {
+      return pureNum;
+    }
+    return 0;
+  };
+
+  const getElementHp = (option: string | EngineTypeEntry): number => {
+    const name = getEngineName(option);
+    
+    // 1. Ha az objektum közvetlenül tartalmazza a hp-t
+    if (typeof option === "object" && option !== null && 'hp' in option) {
+      const hpVal = extractHp((option as any).hp);
+      if (hpVal > 0) return hpVal;
+    }
+    
+    const directHp = extractHp(name);
+    if (directHp > 0) return directHp;
+
+    let variants: any[] = [];
+
+    // 2. Pontos kulcs keresése
+    if (brand && model && generation && name) {
+      const exactKey = `${brand}-${model}-${generation}-${name}`;
+      variants = (carDatabase.engineCodes as Record<string, any>)[exactKey];
+    }
+
+    // 3. Rugalmas keresés az engineCodes-ban (generációs eltérések áthidalására)
+    if (!variants && brand && model && name) {
+      const targetBrand = brand.toUpperCase();
+      const targetModel = model.toUpperCase();
+      const targetName = name.toUpperCase();
+
+      for (const [k, v] of Object.entries(carDatabase.engineCodes || {})) {
+        const upperK = k.toUpperCase();
+        if (upperK.includes(targetBrand) && upperK.includes(targetModel) && upperK.endsWith(`-${targetName}`)) {
+          variants = v;
+          break;
+        }
+      }
+    }
+
+    if (Array.isArray(variants) && variants.length > 0) {
+      const hpValues = variants.map((v: any) => {
+        if (!v) return 0;
+        if (typeof v === 'string' || typeof v === 'number') return extractHp(v);
+        if (typeof v === 'object' && v && v.hp) return extractHp(v.hp);
+        return 0;
+      }).filter((val: number) => val > 0);
+
+      if (hpValues.length > 0) {
+        return Math.min(...hpValues); // A variánsok legkisebb lóereje alapján rendez
+      }
+    }
+
+    return 9999; // Ha semmi sincs, a lista végére kerül
+  };
+
+  const sortByHpAscending = (list: (string | EngineTypeEntry)[]) => {
+    return [...list].sort((a, b) => {
+      const hpA = getElementHp(a);
+      const hpB = getElementHp(b);
+      return hpA - hpB;
+    });
+  };
+
+  // Listák szűrése és növekvő sorrendbe rendezése lóerő alapján
+  const petrolEngines = sortByHpAscending(engineTypes.filter(option => !isDiesel(getEngineName(option))));
+  const dieselEngines = sortByHpAscending(engineTypes.filter(option => isDiesel(getEngineName(option))));
 
   return (
     <div id="search" className="w-full max-w-6xl mx-auto">
